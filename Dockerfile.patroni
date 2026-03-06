@@ -1,0 +1,20 @@
+FROM postgres:15-bookworm
+
+# Install Patroni with the built-in Raft DCS (pysyncobj) — no external etcd/consul required
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        python3 python3-venv gettext-base curl \
+    && python3 -m venv /opt/patroni \
+    && /opt/patroni/bin/pip install --no-cache-dir \
+        'patroni[raft]' psycopg2-binary \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+ENV PATH="/opt/patroni/bin:$PATH"
+
+COPY patroni.yml.template /etc/patroni.yml.template
+COPY patroni-entrypoint.sh /usr/local/bin/patroni-entrypoint.sh
+COPY post_init.sh /usr/local/bin/post_init.sh
+RUN chmod +x /usr/local/bin/patroni-entrypoint.sh \
+               /usr/local/bin/post_init.sh
+
+ENTRYPOINT ["patroni-entrypoint.sh"]
